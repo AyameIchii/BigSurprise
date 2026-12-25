@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070a0d">
+<title>Merry Christmas 2026</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #070a0d;
+  overscroll-behavior: none;
+}
+#tree {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+</style>
+</head>
+<body>
+
+<canvas id="tree" aria-label="Merry Christmas 2026"></canvas>
+
+<script>
+"use strict";
+
+// ========================================
+// 1. CẤU HÌNH (chỉnh ở đây)
+// ========================================
+
+const isMobile =
+  window.matchMedia("(pointer: coarse)").matches ||
+  /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+const CONFIG = {
+  particles: isMobile ? 3200 : 6500,
+  fps: isMobile ? 30 : 60,
+  rotation: 0.38,
+  camera: 5,
+  tilt: 0.1745,
+  starSpin: 1.3, // tốc độ xoay của ngôi sao
+  hold: 5,     // số giây giữ cảnh hoàn chỉnh trước khi chạy lại
+  fade: 1.2    // số giây mờ dần trước khi chạy lại
+};
+
+const BUILD_END = 15.7;  // thời điểm cây và chữ hiện đủ
+const CYCLE = BUILD_END + CONFIG.hold + CONFIG.fade;
+
+// Vùng nội dung cần luôn nằm trọn trong màn hình
+const VIEW = { x: 0, y: 325, w: 720, h: 900 };
+
+const TAU = Math.PI * 2;
+const BG = "#070a0d";
+
+const canvas = document.getElementById("tree");
+const ctx = canvas.getContext("2d", { alpha: false });
+
+let seed = 2026;
+let particles = [];
+let visible = [];
+let time = 0;
+let lastTime = 0;
+
+// ========================================
+// 2. RANDOM
+// ========================================
+
+function random() {
+  seed = (seed * 1664525 + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+
+function rand(min, max) {
+  return min + random() * (max - min);
+}
+
+function pick(list) {
+  return list[Math.floor(random() * list.length)];
+}
+
+function coneRadius(y) {
+  const t = Math.max(0, Math.min(1, (y - .1) / .92));
+  const tier = (t * 5) % 1;
+  return .50 * (1 - t) * (1.12 - .30 * tier) + .015;
+}
+
+// ========================================
+// 3. THÊM HẠT
+// ========================================
+
+function addParticle(x, y, z, color, char, start, end, options = {}) {
+  const born = options.snow
+    ? rand(start, end)
+    : start + (end - start) * Math.max(0, Math.min(1, y)) + rand(0, .2);
+
+  particles.push({
+    x, y, z, color, char, born,
+    phase: random() * TAU,
+    glow: !!options.glow,
+    snow: !!options.snow,
+    sx: 0, sy: 0, depth: 0, scale: 1, alpha: 1
+  });
+}
+
+// ========================================
+// 4. DỰNG CẢNH
+// ========================================
+
+function buildScene() {
+  particles = [];
+  seed = 2026;
+
+  // Tuyết rơi
+  for (let i = 0; i < 120; i++) {
+    addParticle(rand(-.8, .8), rand(0, 1.5), rand(-.8, .8),
+      "#b8c9df", pick(".*+"), 0, 1, { snow: true });
+  }
+
+  // Nền tuyết
+  for (let i = 0; i < 200; i++) {
+    const r = .68 * Math.sqrt(random());
+    const a = random() * TAU;
+    addParticle(r * Math.cos(a), rand(0, .025), r * Math.sin(a),
+      "#777f89", pick(".:-~"), 0, .8);
+  }
+
+  // Thân cây
+  for (let i = 0; i < 180; i++) {
+    const a = random() * TAU;
+    addParticle(.055 * Math.cos(a), rand(0, .16), .055 * Math.sin(a),
+      "#96613b", pick("|HI"), .3, .9);
+  }
+
+  // Lá thông
+  const green = ["#1c5c34", "#32823e", "#569e50", "#87b478"];
+  const leafCount = Math.floor(CONFIG.particles * .57);
+
+  for (let i = 0; i < leafCount; i++) {
+    const y = .1 + .92 * (1 - Math.sqrt(random()));
+    const depth = Math.sqrt(rand(.55, 1));
+    const a = random() * TAU;
+    const r = coneRadius(y) * depth;
+    addParticle(r * Math.cos(a), y, r * Math.sin(a),
+      pick(green), pick("MERYCHISTAvx*^"), .56, 4.5);
+  }
+
+  // Dây kim tuyến xoắn
+  for (let i = 0; i < 250; i++) {
+    const t = i / 250;
+    const y = .16 + .78 * t;
+    const a = t * TAU * 4.5;
+    const r = coneRadius(y) * 1.04;
+    addParticle(r * Math.cos(a), y, r * Math.sin(a),
+      "#e1be70", pick("~=o*"), 4.5, 6.74);
+  }
+
+  // Quả châu
+  const ballColors = ["#e0444f", "#426cda", "#d4d8e7"];
+
+  for (let i = 0; i < 15; i++) {
+    const y = .17 + .72 * i / 15;
+    const a = i * 2.39996;
+    const x = coneRadius(y) * 1.02 * Math.cos(a);
+    const z = coneRadius(y) * 1.02 * Math.sin(a);
+
+    for (let j = 0; j < 25; j++) {
+      const u = random() * TAU;
+      const v = Math.acos(2 * random() - 1);
+      const r = .024;
+      addParticle(
+        x + r * Math.sin(v) * Math.cos(u),
+        y + r * Math.cos(v),
+        z + r * Math.sin(v) * Math.sin(u),
+        ballColors[i % 3], pick("@0O8"), 6.74, 8.99);
+    }
+  }
+
+  // Đèn nhấp nháy
+  const bulbs = ["#ffd75a", "#ff5a5a", "#64c8ff", "#82ff8c"];
+
+  for (let i = 0; i < 75; i++) {
+    const y = rand(.14, .94);
+    const a = random() * TAU;
+    const r = coneRadius(y) * 1.06;
+    addParticle(r * Math.cos(a), y, r * Math.sin(a),
+      pick(bulbs), "*", 8.99, 10.23, { glow: true });
+  }
+
+  // Hộp quà
+  const gifts = ["#be282d", "#2d50be", "#aaaab9", "#be282d", "#288c5a"];
+
+  for (let k = 0; k < 5; k++) {
+    for (let i = 0; i < 65; i++) {
+      const x = rand(-.5, .5) * .12;
+      const y = rand(0, .13);
+      const z = rand(-.5, .5) * .12;
+      const a = k * 1.2;
+      const ribbon = Math.abs(x) < .012 || Math.abs(z) < .012;
+
+      addParticle(
+        .47 * Math.cos(a) + x, y + .02, .47 * Math.sin(a) + z,
+        ribbon ? "#f5cd64" : gifts[k], pick("#%&"),
+        10.23 + k * .3, 11 + k * .3);
+    }
+  }
+
+  // Ngôi sao 5 cánh (tự xoay quanh trục đứng)
+  const corners = [];
+
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5;
+    const r = i % 2 ? 19 : 46;
+    corners.push([r * Math.cos(a), r * Math.sin(a)]);
+  }
+
+  const addStarPoint = (dx, dy) => {
+    addParticle(0, 1.075, 0, "#ffdc60", pick("*#@"),
+      12.99, 12.99, { glow: true });
+    Object.assign(particles[particles.length - 1],
+      { dx, dy, dz: rand(-6, 6), size: 9 });
+  };
+
+  for (let i = 0; i < 10; i++) {
+    const [x1, y1] = corners[i];
+    const [x2, y2] = corners[(i + 1) % 10];
+
+    // Viền
+    for (let j = 0; j < 12; j++) {
+      const t = j / 12;
+      addStarPoint(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t);
+    }
+
+    // Ruột
+    for (let j = 0; j < 14; j++) {
+      let u = random();
+      let v = random();
+      if (u + v > 1) { u = 1 - u; v = 1 - v; }
+      addStarPoint(x1 * u + x2 * v, y1 * u + y2 * v);
+    }
+  }
+}
+
+// ========================================
+// 5. CANVAS TỰ CO GIÃN
+// ========================================
+
+let cssW = 0;
+let cssH = 0;
+let dpr = 1;
+let viewScale = 1;
+let offsetX = 0;
+let offsetY = 0;
+
+const sprites = new Map();
+
+function resizeCanvas() {
+  const w = canvas.clientWidth || window.innerWidth;
+  const h = canvas.clientHeight || window.innerHeight;
+  if (!w || !h) return;
+
+  // Giới hạn độ phân giải để máy yếu không bị giật
+  const ratio = Math.min(
+    window.devicePixelRatio || 1,
+    2,
+    Math.sqrt(4000000 / (w * h))
+  );
+
+  if (w === cssW && h === cssH && ratio === dpr) return;
+
+  cssW = w;
+  cssH = h;
+  dpr = ratio;
+
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+
+  viewScale = Math.min(w / VIEW.w, h / VIEW.h);
+  offsetX = (w - VIEW.w * viewScale) / 2 - VIEW.x * viewScale;
+  offsetY = (h - VIEW.h * viewScale) / 2 - VIEW.y * viewScale;
+
+  sprites.clear();
+  render(time);
+}
+
+window.addEventListener("resize", resizeCanvas);
+window.addEventListener("orientationchange", () => setTimeout(resizeCanvas, 250));
+
+// ========================================
+// 6. ẢNH KÝ TỰ VẼ SẴN (giúp chạy mượt)
+// ========================================
+
+function getSprite(p) {
+  const size = p.size || (p.glow ? 15 : 10);
+  const key = p.color + p.char + size;
+  let sprite = sprites.get(key);
+
+  if (!sprite) {
+    const fontPx = Math.max(4, size * viewScale * dpr * 1.15);
+    const side = Math.ceil(fontPx * 1.6);
+
+    sprite = document.createElement("canvas");
+    sprite.width = sprite.height = side;
+
+    const g = sprite.getContext("2d");
+    g.font = `bold ${fontPx}px monospace`;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillStyle = p.color;
+    g.fillText(p.char, side / 2, side / 2);
+
+    // Kích thước theo toạ độ của cảnh
+    sprite.size = side * size / fontPx;
+    sprites.set(key, sprite);
+  }
+
+  return sprite;
+}
+
+// ========================================
+// 7. VẼ CÂY
+// ========================================
+
+const cosTilt = Math.cos(CONFIG.tilt);
+const sinTilt = Math.sin(CONFIG.tilt);
+
+function drawParticles(t) {
+  const angle = t * CONFIG.rotation;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  let lights = 0;
+
+  visible.length = 0;
+
+  for (const p of particles) {
+    if (t < p.born) continue;
+
+    let x = p.x;
+    let y = p.y;
+
+    if (p.snow) {
+      y = (y - t * .08) % 1.5;
+      if (y < 0) y += 1.5;
+      x += Math.sin(t + p.phase) * .02;
+    }
+
+    const rx = x * c - p.z * s;
+    const rz = x * s + p.z * c;
+    const yy = (y - .5) * cosTilt + rz * sinTilt;
+    const zz = rz * cosTilt - (y - .5) * sinTilt;
+    const k = CONFIG.camera / (CONFIG.camera + zz);
+
+    p.sx = 360 + rx * k * 600;
+
+    // Ngôi sao xoay với tốc độ riêng
+    if (p.dx !== undefined) {
+      const spin = t * CONFIG.starSpin;
+      p.sx += p.dx * Math.cos(spin) - p.dz * Math.sin(spin);
+    }
+
+    p.sy = 1080 - (yy + .5 * cosTilt) * k * 600 + (p.dy || 0);
+    p.depth = zz;
+    p.scale = k;
+    // globalAlpha chỉ nhận giá trị từ 0 đến 1
+    p.alpha = p.glow
+      ? .65 + .35 * Math.sin(t * 5 + p.phase)
+      : Math.max(.35, Math.min(1, .85 - zz * .7));
+
+    visible.push(p);
+    if (p.glow) lights++;
+  }
+
+  visible.sort((a, b) => b.depth - a.depth);
+
+  for (const p of visible) {
+    const sprite = getSprite(p);
+    const d = sprite.size * p.scale;
+    ctx.globalAlpha = p.alpha;
+    ctx.drawImage(sprite, p.sx - d / 2, p.sy - d / 2, d, d);
+  }
+
+  ctx.globalAlpha = 1;
+
+  return { letters: visible.length, lights };
+}
+
+// ========================================
+// 8. TIÊU ĐỀ
+// ========================================
+
+function drawTitle(t) {
+  const message = "MERRY CHRISTMAS 2026";
+  const shown = Math.min(
+    message.length,
+    Math.floor(Math.max(0, t - 13.99) * 12)
+  );
+  const colors = ["#f05a50", "#ffe1a0", "#6ec882"];
+
+  ctx.font = "bold 40px monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  const advance = 30;
+  const first = 360 - advance * (message.length - 1) / 2;
+
+  for (let i = 0; i < shown; i++) {
+    ctx.fillStyle = colors[i % 3];
+    ctx.fillText(message[i], first + i * advance, 365);
+  }
+}
+
+// ========================================
+// 9. RENDER
+// ========================================
+
+function render(t) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.setTransform(
+    viewScale * dpr, 0, 0, viewScale * dpr,
+    offsetX * dpr, offsetY * dpr
+  );
+
+  const stats = drawParticles(t);
+  drawTitle(t);
+
+  // Đường chân đất
+  ctx.strokeStyle = "#3c6e82";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, 1180);
+  ctx.lineTo(720, 1180);
+  ctx.stroke();
+
+  // Thông số
+  ctx.font = "17px monospace";
+  ctx.fillStyle = "#82919b";
+  ctx.textAlign = "center";
+  const degree = ((t * CONFIG.rotation * 180 / Math.PI) % 360).toFixed(1);
+  ctx.fillText(
+    `ROTATION ${degree}°   LIGHTS ${stats.lights}   LETTERS ${stats.letters}`,
+    360, 1205
+  );
+
+  // Mờ dần trước khi lặp lại
+  const fadeStart = CYCLE - CONFIG.fade;
+
+  if (t > fadeStart) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = Math.min(1, (t - fadeStart) / CONFIG.fade);
+    ctx.fillStyle = BG;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ========================================
+// 10. VÒNG LẶP TỰ ĐỘNG
+// ========================================
+
+function animate(now) {
+  requestAnimationFrame(animate);
+
+  if (!lastTime) {
+    lastTime = now;
+    return;
+  }
+
+  const delta = now - lastTime;
+  if (delta < 1000 / CONFIG.fps - 2) return;
+  lastTime = now;
+
+  // Giới hạn bước nhảy khi quay lại tab
+  time += Math.min(delta / 1000, .1);
+  if (time >= CYCLE) time = 0;
+
+  resizeCanvas();  // chỉ làm gì đó khi kích thước thay đổi
+  render(time);
+}
+
+document.addEventListener("visibilitychange", () => {
+  lastTime = 0;
+});
+
+// ========================================
+// 11. KHỞI ĐỘNG
+// ========================================
+
+if (ctx) {
+  buildScene();
+  resizeCanvas();
+  requestAnimationFrame(animate);
+}
+</script>
+</body>
+</html>
